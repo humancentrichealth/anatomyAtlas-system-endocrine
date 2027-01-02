@@ -1,2 +1,172 @@
-// Two-Tier AREF/INST System Assembly for Endocrine System (Hypothalamic-Pituitary, Pineal, Thyroid, Parathyroids, Adrenals, Islets)
-// Constituents: anatomyAtlas-endo-glands
+// =============================================================================
+// Endocrine System (Hypothalamic-Pituitary, Pineal, Thyroid, Parathyroids, Adrenals, Islets)
+// Package: anatomyAtlas-system-endocrine (urn:humancentrichealth:anatomy:system:endocrine)
+// Two-Tier AREF/IOVR/INST Constituency, Cavity SDF & Radial Depth d in [0, 1],
+// Q42EMF64 v4 Biophysical Wave-Matter Binding & Physiological State Evaluation.
+// Copyright (c) 2026 Timothy Charles Holborn — Licensed under CC BY-NC-ND 4.0
+// =============================================================================
+
+import "vibe:0.1/math" as math;
+requires [capability("capability.invoke")];
+
+pure fn clamp(x: f64, lo: f64, hi: f64) -> f64 {
+    if x < lo { return lo; }
+    if x > hi { return hi; }
+    return x;
+}
+
+let SYSTEM_METADATA = {
+    id: "urn:humancentrichealth:anatomy:system:endocrine",
+    slug: "system-endocrine",
+    title: "Endocrine System (Hypothalamic-Pituitary, Pineal, Thyroid, Parathyroids, Adrenals, Islets)",
+    cavity_id: "sellar_pretracheal_and_retroperitoneal_suprarenal_compartments",
+    suspended_by_id: "diaphragma_sellae_pretracheal_fascia_and_gerota_suprarenal_septa",
+    radial_depth_band: [0.14, 0.78],
+    clinical_release_gate: "held-pending-qualified-review",
+    sanctuary_custody_only: true
+};
+
+let AREF_CONSTITUENT_REGISTRY = [
+    { repo: "anatomyAtlas-endo-glands", aref_uri: "qualia://humancentrichealth/anatomyAtlas-endo-glands/dist/anatomyAtlas-endo-glands.10d", constituency: "AREF_INST" }
+];
+
+// Verify cavity SDF containment (phi_cavity <= -epsilon) & intrinsic radial tissue depth d in [0, 1].
+pure fn evaluate_cavity_containment_and_radial_depth(
+    phi_cavity_m: f64,
+    epsilon_m: f64,
+    radial_depth_d: f64,
+    serous_tether_bound: bool
+) -> Record {
+    let safe_eps = math.max(0.0001, epsilon_m);
+    let contained = phi_cavity_m <= (0.0 - safe_eps) && serous_tether_bound;
+    let d_clamped = clamp(radial_depth_d, 0.0, 1.0);
+    let lamina = if d_clamped <= 0.08 {
+        "periosteum_capsule"
+    } else if d_clamped <= 0.58 {
+        "parenchyma_and_muscularis"
+    } else if d_clamped <= 0.92 {
+        "submucosa_and_subcutis_fascia"
+    } else {
+        "dermis_epidermis"
+    };
+    let in_system_band = d_clamped >= 0.14 && d_clamped <= 0.78;
+    return {
+        system_iri: "urn:humancentrichealth:anatomy:system:endocrine",
+        cavity_id: "sellar_pretracheal_and_retroperitoneal_suprarenal_compartments",
+        suspended_by_id: "diaphragma_sellae_pretracheal_fascia_and_gerota_suprarenal_septa",
+        sdf_contained: contained,
+        phi_cavity_m: phi_cavity_m,
+        radial_depth_d: d_clamped,
+        histological_lamina: lamina,
+        in_nominal_system_band: in_system_band
+    };
+}
+
+pure fn evaluate_endocrine_axis_homeostasis(
+    tsh_miu_l: f64,
+    free_t4_pmol_l: f64,
+    fasting_glucose_mmol_l: f64,
+    cortisol_am_nmol_l: f64
+) -> Record {
+    let euthyroid = tsh_miu_l >= 0.4 && tsh_miu_l <= 4.2 && free_t4_pmol_l >= 10.0 && free_t4_pmol_l <= 23.0;
+    let glycemic_euglycemia = fasting_glucose_mmol_l >= 3.9 && fasting_glucose_mmol_l <= 5.6;
+    return {
+        tsh_miu_l: math.max(0.0, tsh_miu_l),
+        free_t4_pmol_l: math.max(0.0, free_t4_pmol_l),
+        euthyroid_feedback_balanced: euthyroid,
+        euglycemic_islet_balance: glycemic_euglycemia,
+        morning_cortisol_nmol_l: math.max(0.0, cortisol_am_nmol_l)
+    };
+}
+let sample_physiology = evaluate_endocrine_axis_homeostasis(1.85, 15.4, 4.9, 360.0);
+
+let sample_containment = evaluate_cavity_containment_and_radial_depth(-0.0045, 0.001, 0.460, true);
+
+// Constructive registered system reference envelope (closed multi-point cross-section loft)
+let sys_envelope_loft = capability.invoke("hypermedia.manifold.loft", {
+    sections: [
+        [[0.0648, 1.0600, 0.0150], [0.0599, 1.0600, 0.0343], [0.0458, 1.0600, 0.0506], [0.0248, 1.0600, 0.0616], [0.0000, 1.0600, 0.0654], [-0.0248, 1.0600, 0.0616], [-0.0458, 1.0600, 0.0506], [-0.0599, 1.0600, 0.0343], [-0.0648, 1.0600, 0.0150], [-0.0599, 1.0600, -0.0043], [-0.0458, 1.0600, -0.0206], [-0.0248, 1.0600, -0.0316], [-0.0000, 1.0600, -0.0354], [0.0248, 1.0600, -0.0316], [0.0458, 1.0600, -0.0206], [0.0599, 1.0600, -0.0043]],
+        [[0.0900, 1.3300, 0.0150], [0.0831, 1.3300, 0.0418], [0.0636, 1.3300, 0.0645], [0.0344, 1.3300, 0.0797], [0.0000, 1.3300, 0.0850], [-0.0344, 1.3300, 0.0797], [-0.0636, 1.3300, 0.0645], [-0.0831, 1.3300, 0.0418], [-0.0900, 1.3300, 0.0150], [-0.0831, 1.3300, -0.0118], [-0.0636, 1.3300, -0.0345], [-0.0344, 1.3300, -0.0497], [-0.0000, 1.3300, -0.0550], [0.0344, 1.3300, -0.0497], [0.0636, 1.3300, -0.0345], [0.0831, 1.3300, -0.0118]],
+        [[0.0702, 1.6000, 0.0150], [0.0649, 1.6000, 0.0359], [0.0496, 1.6000, 0.0536], [0.0269, 1.6000, 0.0654], [0.0000, 1.6000, 0.0696], [-0.0269, 1.6000, 0.0654], [-0.0496, 1.6000, 0.0536], [-0.0649, 1.6000, 0.0359], [-0.0702, 1.6000, 0.0150], [-0.0649, 1.6000, -0.0059], [-0.0496, 1.6000, -0.0236], [-0.0269, 1.6000, -0.0354], [-0.0000, 1.6000, -0.0396], [0.0269, 1.6000, -0.0354], [0.0496, 1.6000, -0.0236], [0.0649, 1.6000, -0.0059]]
+    ],
+    interpolation: "cubic",
+    caps: true
+});
+
+let sys_assembly = capability.invoke("hypermedia.manifold.sweep_assembly_profile", {
+    title: "Endocrine System (Hypothalamic-Pituitary, Pineal, Thyroid, Parathyroids, Adrenals, Islets)",
+    parts: [
+        {
+            key: "system-endocrine_reference_envelope",
+            mesh: sys_envelope_loft,
+            semantic_id: "urn:humancentrichealth:anatomy:system:endocrine#reference-envelope",
+            color: [0.72, 0.42, 0.40, 1.0],
+            roughness: 0.46,
+            metallic: 0.02,
+            shading: "smooth"
+        }
+    ]
+});
+
+let sys_10d = capability.invoke("hypermedia.manifold.compile_10d_pbr", {
+    mesh: sys_assembly.mesh,
+    entity_iri: "urn:humancentrichealth:anatomy:system:endocrine",
+    topology: true,
+    spatial_index: true
+});
+
+let sys_emf = capability.invoke("hypermedia.electromagnetics.compile_emf", {
+    origin: [-0.1350, 1.0200, -0.0900],
+    voxel_size: 0.05,
+    grid_dims: [2, 2, 2],
+    epoch_s: 1700000000.0,
+    constitutive: {
+        epsilon_r: 55.40,
+        mu_r: 1.0,
+        conductivity_s_per_m: 0.860,
+        model: "Gabriel-Gabriel-4-Cole-Cole",
+        label: "neuroendocrine_follicular_chromaffin_and_islet_parenchyma"
+    },
+    dipoles: [
+        {
+            position: [0.0000, 1.2800, 0.0150],
+            current_dipole_moment_a_m: [0.0006, -0.0009, 0.0004],
+            carrier_hz: 0.120,
+            potential_v: 0.000250,
+            label: "beta_islet_calcium_burst_and_neurohypophyseal_dipole"
+        }
+    ],
+    sources: [
+        { position: [0.0000, 1.3200, 0.0650], e_amplitude: [0.46, 0.10, 0.05], wavelength_nm: 455.0, phase: 0.0, stokes: [0.14, 0.03, 0.01] },
+        { position: [0.0000, 1.2400, 0.0650], e_amplitude: [0.42, 0.09, 0.04], wavelength_nm: 542.0, phase: 0.25, stokes: [0.12, 0.02, 0.01] },
+        { position: [0.0400, 1.2800, 0.0550], e_amplitude: [0.80, 0.11, 0.06], wavelength_nm: 810.0, phase: 0.50, stokes: [0.09, 0.01, 0.0] },
+        { position: [-0.0400, 1.2800, 0.0550], e_amplitude: [0.58, 0.08, 0.04], wavelength_nm: 1450.0, phase: 0.75, stokes: [0.05, 0.0, 0.0] }
+    ]
+});
+
+let sys_emf_ver = capability.invoke("hypermedia.electromagnetics.verify_emf", { emf: sys_emf });
+
+let sys_memf = capability.invoke("hypermedia.surface.bind_emf_material_10d", {
+    material_id: 1,
+    emf_digest_blake3: sys_emf_ver.index_digest_blake3,
+    validity_mask: 31,
+    epistemic_class: "BIOPHYSICAL_PROSPECT",
+    default_standpoint: "HumanPhotopicD65"
+});
+
+let sys_m64 = capability.invoke("hypermedia.geodesy.compile_m64", {
+    origin_lat_lon: [0.0, 0.0],
+    base_elevation_m: 0.0,
+    grid_side: 16,
+    record_mode: "strata",
+    strokes: [{ op: "smooth", x: 8.0, y: 8.0, radius: 5.0, strength: 0.12, falloff: "gaussian" }]
+});
+
+let mut asset = {
+    files: [
+        { key: "system-endocrine.10d", resource: sys_10d },
+        { key: "system-endocrine-v4.emf", resource: sys_emf },
+        { key: "system-endocrine.memf", resource: sys_memf.binding },
+        { key: "system-endocrine.m64", resource: sys_m64 }
+    ]
+};
